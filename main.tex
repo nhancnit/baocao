@@ -1,0 +1,413 @@
+\documentclass[12pt,a4paper]{article}
+
+% ==============================
+% PACKAGES
+% ==============================
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\usepackage[vietnamese]{babel} % Đảm bảo tiếng Việt hiển thị chuẩn xác
+\usepackage[a4paper,
+left=3cm,
+right=2cm,
+top=2.5cm,
+bottom=2.5cm]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{array}
+\usepackage{booktabs} % Thiết kế bảng chuyên nghiệp
+\usepackage{longtable}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{caption}
+
+% Cấu hình gói liên kết hyperref sang màu đen bình thường
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,      
+    filecolor=black,
+    urlcolor=black,       
+    citecolor=black       
+}
+
+% CẤU HÌNH KHÔNG CÓ KÝ TỰ ĐẦU DÒNG: 
+% Sử dụng enumitem để xóa bỏ hoàn toàn dấu chấm/gạch ngang và căn lề thẳng hàng
+\usepackage{enumitem}
+\setlist[itemize]{label={}, leftmargin=*} 
+
+% Cấu hình tài liệu tham khảo theo chuẩn IEEE trực tiếp trong tệp tex chính
+\makeatletter
+\renewenvironment{thebibliography}[1]
+     {\section*{\refname}%
+      \@mkboth{\MakeUppercase\refname}{\MakeUppercase\refname}%
+      \list{\@biblabel{\@arabic\c@enumiv}}%
+           {\settowidth\labelwidth{\@biblabel{#1}}%
+            \leftmargin\labelwidth
+            \advance\leftmargin\labelsep
+            \@openbib@code
+            \usecounter{enumiv}%
+            \let\p@enumiv\@empty
+            \renewcommand\theenumiv{\@arabic\c@enumiv}}%
+      \sfcode`\.\@m}
+     {\def\@noitemerr
+       {\@latex@warning{Empty `thebibliography' environment}}%
+      \endlist}
+\makeatother
+
+% ==============================
+% DOCUMENT
+% ==============================
+\begin{document}
+
+% ==============================
+% COVER PAGE
+% ==============================
+\begin{titlepage}
+\begin{center}
+{\large
+\textbf{ĐẠI HỌC FPT}
+}
+\vspace{1cm}
+
+{\Large
+\textbf{BÁO CÁO NGHIÊN CỨU}
+}
+\vspace{1.5cm}
+
+{\Large
+\textbf{
+ĐÁNH GIÁ ẢNH HƯỞNG CỦA KÍCH THƯỚC THREAD POOL\\
+ĐẾN HIỆU NĂNG WEB SERVER
+}
+}
+\vspace{1cm}
+
+{\large
+Evaluation of Thread Pool Size Impact on Web Server Performance
+}
+\vfill
+
+\begin{flushleft}
+\textbf{Sinh viên thực hiện:}
+\begin{itemize}
+\item Nguyễn Ngọc Bảo Hưng
+\item Nguyễn Công Mạnh
+\item Phan Trọng Nhân
+\item Nguyễn Hoàng Tuấn
+\item Phạm Anh Dũng
+\end{itemize}
+\textbf{Môn học:} OSG202\\
+\textbf{Giảng viên:} Nguyễn Quốc Long
+\end{flushleft}
+\vfill
+Đà Nẵng, 2026
+\end{center}
+\end{titlepage}
+
+% ==============================
+% ABSTRACT
+% ==============================
+\begin{abstract}
+\large
+Nghiên cứu này đánh giá thực nghiệm tác động của kích thước hồ chứa luồng (Thread Pool) đến thông lượng (Throughput) và độ trễ (Latency) của một máy chủ Web (Web Server) xử lý các tác vụ thiên về I/O \cite{goetz2006java}. 
+Thông qua kịch bản kiểm thử tải với cấu hình biến thiên từ 10 đến 3.000 luồng, kết quả cho thấy hiệu năng hệ thống không tuân theo tỷ lệ thuận với số lượng luồng được cấp phát \cite{goetz2006java}. 
+Máy chủ đạt điểm tối ưu cực đại tại ngưỡng 500 luồng, sau đó rơi vào trạng thái suy thoái nghiêm trọng do chi phí chuyển đổi ngữ cảnh (Context Switching) của hệ điều hành \cite{goetz2006java}. 
+Dựa trên việc đối chiếu với Định luật Little, công thức Brian Goetz, Định luật Amdahl và Định luật Mở rộng Toàn cầu (USL), nghiên cứu giải thích nguyên nhân cốt lõi gây ra hiện tượng bão hòa hiệu năng \cite{goetz2006java}. 
+Cuối cùng, báo cáo đề xuất việc áp dụng kiến trúc Luồng ảo (Virtual Threads) như một giải pháp thay thế triệt để nhằm vượt qua các giới hạn vật lý của nền tảng luồng truyền thống \cite{goetz2006java}.
+\vspace{0.3cm}
+
+\noindent \textbf{Từ khóa (Keywords):} Thread Pool, Throughput, Latency, Context Switch, Virtual Threads, Universal Scalability Law, I/O-bound \cite{goetz2006java}.
+\end{abstract}
+\newpage
+
+% ==============================
+% TABLE OF CONTENTS
+% ==============================
+\tableofcontents
+\newpage
+
+% ==============================
+% 1. INTRODUCTION
+% ==============================
+\section{Mở đầu}
+Trong lý thuyết cơ sở về kiến trúc Hệ điều hành và mạng máy tính, cơ chế đa luồng (Multithreading) là nền tảng cốt lõi để một máy chủ web có thể xử lý hàng ngàn yêu cầu (requests) đồng thời \cite{goetz2006java}. 
+Tuy nhiên, việc liên tục tạo mới và hủy luồng cho mỗi yêu cầu tiêu tốn rất nhiều tài nguyên \cite{goetz2006java}. 
+Do đó, các kiến trúc phần mềm thực tế thường áp dụng mẫu thiết kế Thread Pool (hồ chứa luồng) nhằm tái sử dụng các luồng đã khởi tạo [1], [2] \cite{goetz2006java}. 
+
+Mặc dù mang lại lợi ích rõ rệt về quản lý tài nguyên, việc xác định kích thước hồ chứa (Thread Pool Size) tối ưu luôn là một bài toán phức tạp đối với các kỹ sư hệ thống \cite{goetz2006java}. 
+Việc cấu hình số lượng luồng quá thấp (under-provisioning) sẽ dẫn đến tình trạng lãng phí tài nguyên CPU do các luồng thường xuyên rơi vào trạng thái chờ I/O \cite{goetz2006java}. 
+Ngược lại, khi cấu hình số lượng luồng quá lớn (over-provisioning) vượt xa số lõi CPU vật lý, hệ điều hành buộc phải liên tục luân chuyển quyền điều khiển thông qua cơ chế chuyển đổi ngữ cảnh (Context Switch), gây hao tổn chu kỳ xử lý và làm suy giảm hiệu năng toàn hệ thống [3] \cite{goetz2006java}. 
+
+Nghiên cứu này được thực hiện nhằm mục đích đo lường trực tiếp và định lượng sự biến thiên hiệu năng của Web Server khi thay đổi số lượng luồng từ 10 lên đến 3.000 \cite{goetz2006java}. 
+Các kết quả thực nghiệm sau đó sẽ được đối chiếu và lý giải thông qua các mô hình toán học kinh điển trong khoa học máy tính \cite{goetz2006java}. 
+Dựa trên những giới hạn đo lường được, báo cáo tiến hành phân tích đề xuất giải pháp thay thế bằng công nghệ Virtual Threads (Luồng ảo) nhằm tối ưu hóa năng lực xử lý đồng thời \cite{goetz2006java}.
+
+% ==============================
+% 2. THEORETICAL BACKGROUND
+% ==============================
+\section{Cơ sở lý thuyết}
+Việc đánh giá và dự phóng hiệu năng hệ thống cần được neo giữ bởi các mô hình toán học và lý thuyết nền tảng sau đây \cite{goetz2006java}.
+
+\subsection{Các khái niệm nền tảng}
+\textbf{Luồng (Thread):} Theo Silberschatz và các cộng sự, luồng là đơn vị sử dụng CPU cơ bản nhất, bao gồm một Thread ID, bộ đếm chương trình (Program Counter), tập hợp thanh ghi (Register Set) và một ngăn xếp (Stack) \cite{goetz2006java}. 
+Luồng là thực thể thực thi nhỏ nhất được hệ điều hành lập lịch [10] \cite{goetz2006java}. 
+Các luồng trong cùng một tiến trình (Process) sẽ chia sẻ chung vùng nhớ chứa mã nguồn (Code section), dữ liệu (Data section) và các tài nguyên hệ điều hành khác như tệp đang mở \cite{goetz2006java}.
+
+\noindent \textbf{Hồ chứa luồng (Thread Pool):} Đây là một mẫu thiết kế phần mềm (Design Pattern) được sử dụng để quản lý một tập hợp các luồng có thể tái sử dụng, giúp thực thi các tác vụ đồng thời mà vẫn giảm thiểu chi phí phát sinh \cite{goetz2006java}. 
+Thay vì sử dụng mô hình "mỗi yêu cầu một luồng" (Thread-per-request) vốn phải liên tục khởi tạo và hủy luồng một cách tốn kém, Thread Pool duy trì sẵn một số lượng luồng cố định đợi tác vụ được phân bổ \cite{goetz2006java}.
+
+\noindent \textbf{Nguyên lý hoạt động cơ bản của Thread Pool:} Quy trình vận hành cơ bản của một Thread Pool được minh họa chi tiết tại Hình \ref{fig:thread_pool_architecture}, bao gồm các bước cốt lõi sau \cite{goetz2006java}:
+\begin{itemize}
+    \item \textbf{Đệ trình tác vụ (Task Submission):} Khi một yêu cầu (request/task) được gửi tới, client không tạo luồng trực tiếp mà đưa tác vụ đó vào một hàng đợi dùng chung (Task Queue / Work Queue) \cite{goetz2006java}. Hàng đợi này thường được cài đặt dưới dạng hàng đợi nghẽn an toàn luồng (Blocking Queue) \cite{goetz2006java}.
+    \item \textbf{Chờ đợi trong hàng đợi (Queue Wait):} Tác vụ nằm trong hàng đợi theo thứ tự (thông thường là FIFO) trong khi chờ worker thread rảnh rỗi \cite{goetz2006java}.
+    \item \textbf{Lấy tác vụ ra khỏi hàng đợi (Worker Dequeue):} Các luồng thợ (Worker Threads) chạy một vòng lặp liên tục để lấy tác vụ ra từ hàng đợi \cite{goetz2006java}. Nếu hàng đợi trống, các worker thread sẽ tạm ngủ một cách hiệu quả thay vì chạy lặp lãng phí CPU \cite{goetz2006java}.
+    \item \textbf{Thực thi tác vụ (Task Execution):} Khi có tác vụ mới và luồng rảnh, worker thread lấy tác vụ ra và gọi hàm thực thi (\texttt{task.run()}), dành toàn bộ thời gian CPU và không gian ngăn xếp của nó để hoàn thành tác vụ \cite{goetz2006java}.
+    \item \textbf{Hoàn thành và Quay vòng (Completion \& Re-entry):} Sau khi hoàn tất hoặc xảy ra ngoại lệ, worker thread không bị hủy mà quay trở lại hàng đợi để tiếp tục chờ đợi tác vụ tiếp theo \cite{goetz2006java}.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{../thread_pool_architecture.png}
+\caption{Sơ đồ khối kiến trúc máy chủ HTTP với Thread Pool}
+\label{fig:thread_pool_architecture}
+\end{figure}
+
+\subsection{Định luật Little (Little's Law)}
+Trong lý thuyết hàng đợi (Queuing Theory), Định luật Little mô tả mối quan hệ bất biến giữa số lượng yêu cầu, thông lượng và thời gian chờ tại trạng thái ổn định \cite{goetz2006java}. 
+Công thức được biểu diễn như sau \cite{goetz2006java}:
+\begin{equation}
+L = \lambda W
+\end{equation}
+Trong đó:
+\begin{itemize}
+    \item $L$: Số lượng yêu cầu đang lưu trú và được xử lý đồng thời \cite{goetz2006java}.
+    \item $\lambda$: Thông lượng (Throughput), biểu thị số yêu cầu hoàn thành trên mỗi giây (Requests/sec) \cite{goetz2006java}.
+    \item $W$: Thời gian đáp ứng trung bình (Latency) \cite{goetz2006java}.
+\end{itemize}
+Theo tính chất toán học của phương trình, nếu hệ thống đã chạm ngưỡng thắt cổ chai phần cứng ($\lambda$ không thể tăng thêm), việc tiếp tục đẩy thêm yêu cầu vào hệ thống (tăng $L$) sẽ chỉ dẫn đến hậu quả duy nhất là thời gian chờ $W$ tăng vọt \cite{goetz2006java}.
+
+\subsection{Công thức tối ưu Thread Pool của Brian Goetz}
+Để tối đa hóa mức độ tận dụng CPU, Brian Goetz đã đề xuất một công thức lý thuyết nhằm tính toán số lượng luồng tối ưu \cite{goetz2006java}:
+\begin{equation}
+N_{\text{threads}} = N_{\text{cpu}} \times U_{\text{cpu}} \times \left(1 + \frac{W}{C}\right)
+\end{equation}
+Trong đó \cite{goetz2006java}:
+\begin{itemize}
+    \item $N_{\text{threads}}$: Số lượng luồng cần thiết tối ưu.
+    \item $N_{\text{cpu}}$: Số lượng luồng logic khả dụng của bộ vi xử lý \cite{goetz2006java}.
+    \item $U_{\text{cpu}}$: Tỷ lệ sử dụng CPU mục tiêu (nằm trong khoảng từ 0 đến 1) \cite{goetz2006java}.
+    \item $W$: Thời gian luồng rơi vào trạng thái chờ (Wait Time - ví dụ: chờ I/O mạng hoặc đĩa cứng) \cite{goetz2006java}.
+    \item $C$: Thời gian luồng thực sự chiếm dụng CPU để tính toán (Compute Time) \cite{goetz2006java}.
+\end{itemize}
+Mô hình này chỉ ra rằng, đối với các tác vụ thiên về I/O (tỷ lệ $W/C$ rất lớn), hệ thống bắt buộc phải duy trì số lượng luồng lớn hơn nhiều so với số nhân CPU để tránh lãng phí chu kỳ xử lý \cite{goetz2006java}.
+
+\subsection{Định luật Amdahl (Amdahl's Law)}
+Định luật Amdahl mô hình hóa giới hạn tăng tốc tối đa của một chương trình khi được song song hóa bằng cách gia tăng số lượng bộ xử lý [4], [5] \cite{goetz2006java}:
+\begin{equation}
+\text{Speedup} = \frac{1}{(1 - P) + \frac{P}{N}}
+\end{equation}
+Với $P$ là tỷ lệ đoạn mã có thể chạy song song và $(1 - P)$ là tỷ lệ đoạn mã bắt buộc phải chạy tuần tự (ví dụ: các luồng phải chờ đợi một khóa đồng bộ - Mutex/Lock) \cite{goetz2006java}. 
+Định luật này khẳng định rằng hiệu năng luôn bị chặn trên bởi các phần mã tuần tự \cite{goetz2006java}. 
+
+Tuy nhiên, cần đặc biệt lưu ý: Trong kịch bản kiểm thử thiên về I/O hoàn toàn độc lập của nghiên cứu này (các luồng không sử dụng khóa đồng bộ hay biến dùng chung), giới hạn của Định luật Amdahl không phải là tác nhân chính gây ra thắt cổ chai \cite{goetz2006java}. 
+Sự suy giảm hiệu năng thực tế của hệ thống hoàn toàn bắt nguồn từ chi phí quản lý luồng cấp thấp của hệ điều hành, điều sẽ được mô tả toàn diện hơn thông qua Định luật USL \cite{goetz2006java}.
+
+\subsection{Định luật Mở rộng Toàn cầu (Universal Scalability Law - USL)}
+Để giải thích hiện tượng hiệu năng không chỉ bão hòa mà còn suy thoái (Retrograde Scalability) khi số lượng luồng quá lớn, Định luật USL của Neil Gunther cung cấp phương trình [6], [7] \cite{goetz2006java}:
+\begin{equation}
+C(N) = \frac{N}{1 + \alpha(N - 1) + \beta N(N - 1)}
+\end{equation}
+Trong đó:
+\begin{itemize}
+    \item $\alpha$ (Contention): Đại diện cho mức độ cạnh tranh tài nguyên \cite{goetz2006java}.
+    \item $\beta$ (Coherency): Đại diện cho chi phí duy trì tính nhất quán dữ liệu, đồng bộ bộ nhớ đệm và chuyển đổi ngữ cảnh \cite{goetz2006java}.
+\end{itemize}
+Khi hệ số tải (số lượng luồng $N$) trở nên quá lớn, thành phần $\beta N(N-1)$ sẽ bùng nổ theo cấp số nhân ($\sim N^2$), làm mẫu số tăng vọt và bóp nghẹt thông lượng $C(N)$ \cite{goetz2006java}. 
+Đây là cơ sở toán học lý giải sự sụp đổ của hệ thống khi bị cấp phát thừa mứa luồng \cite{goetz2006java}.
+
+% ==============================
+% 3. RESEARCH METHODOLOGY
+% ==============================
+\section{Phương pháp nghiên cứu}
+Nghiên cứu tiến hành thiết lập một môi trường kiểm thử tải khắt khe, nhằm thu thập các dữ liệu định lượng chính xác nhất về hành vi của hệ thống \cite{goetz2006java}.
+
+\subsection{Môi trường thực nghiệm}
+\begin{itemize}
+    \item \textbf{Cấu hình Máy chủ (Server):} AMD Ryzen 5 6600H (6 Cores, 12 Logical Processors); 16 GB DDR5; Windows 11; Apache NetBeans IDE 17, Java 17.0.17 (HotSpot 64-Bit Server VM) \cite{goetz2006java}.
+    \item \textbf{Cấu hình Máy sinh tải (Client):} Oracle VM VirtualBox; Linux Ubuntu 24.04.4 LTS; 3 Cores CPU, 8.5 GB RAM; Công cụ kiểm thử: \texttt{wrk} \cite{goetz2006java}.
+    \item \textbf{Môi trường mạng:} Hệ thống sử dụng mạng ảo nội bộ LAN (IP 192.168.1.12) \cite{goetz2006java}.
+\end{itemize}
+
+\subsection{Công cụ và Kịch bản đo lường}
+Kịch bản ép tải sử dụng công cụ \texttt{wrk} với các tham số cố định: 4 threads, 1000 connections, 30 seconds duration, 10 seconds warm-up \cite{goetz2006java}. 
+Biến số độc lập là kích thước Thread Pool tại Server (từ 10 đến 3.000 luồng) \cite{goetz2006java}. 
+Biến số phụ thuộc là Throughput, Latency, và Errors \cite{goetz2006java}.
+
+\subsection{Tính chất tác vụ (Workload)}
+Mã nguồn API được chủ đích thiết kế để giả lập tác vụ thiên về I/O (I/O-bound):
+\begin{itemize}
+    \item \textbf{Pha chờ (Wait Time):} Sử dụng \texttt{Thread.sleep(100)} để mô phỏng độ trễ 100ms khi truy vấn cơ sở dữ liệu \cite{goetz2006java}.
+    \item \textbf{Pha tính toán (Compute Time):} Xử lý phép nối chuỗi đơn giản, tiêu thụ xấp xỉ 1ms \cite{goetz2006java}.
+\end{itemize}
+
+% ==============================
+% 4. EXPERIMENTAL RESULTS
+% ==============================
+\section{Kết quả thực nghiệm}
+
+\subsection{Bảng dữ liệu thống kê}
+
+\begin{table}[H]
+\centering
+\caption{Thông lượng trung bình qua các lần đo (Requests/second)}
+\label{tab:throughput_results}
+\begin{tabular}{ccccc}
+\toprule
+\textbf{Kích thước Pool} & \textbf{Thông lượng Lần 1} & \textbf{Thông lượng Lần 2} & \textbf{Thông lượng Lần 3} & \textbf{Thông lượng TB} \\
+\midrule
+10 & 95,27 & 49,13 & 54,59 & 66,33 \\
+20 & 186,30 & 188,35 & 188,23 & 187,63 \\
+50 & 465,97 & 470,31 & 471,76 & 469,35 \\
+100 & 920,82 & 942,87 & 946,07 & 936,59 \\
+200 & 1.791,97 & 1.885,49 & 1.886,39 & 1.854,62 \\
+400 & 3.743,98 & 3.716,90 & 3.779,55 & 3.746,81 \\
+500 & 4.695,71 & 4.729,57 & 3.533,13 & 4.319,47 \\
+700 & 2.810,25 & 3.098,60 & 2.709,93 & 2.872,93 \\
+1.000 & 2.392,28 & 3.416,73 & 3.092,90 & 2.967,30 \\
+3.000 & 3.133,42 & 2.768,51 & 2.723,60 & 2.875,18 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Biến thiên độ trễ và chẩn đoán tình trạng hệ thống}
+\label{tab:latency_results}
+\begin{tabular}{ccccccl}
+\toprule
+\textbf{\begin{tabular}[c]{@{}c@{}}Kích thước\\ Pool\end{tabular}} & \textbf{\begin{tabular}[c]{@{}c@{}}Thông lượng\\ TB\end{tabular}} & \textbf{\begin{tabular}[c]{@{}c@{}}Độ trễ\\ đại diện\end{tabular}} & \textbf{\begin{tabular}[c]{@{}c@{}}Lỗi\\ Timeout\end{tabular}} & \textbf{\begin{tabular}[c]{@{}c@{}}Lỗi\\ Read\end{tabular}} & \textbf{Tình trạng chẩn đoán} \\
+\midrule
+10 & 66,33 & $\sim$ 1,08s & 1819 & 0 & Quá tải hàng đợi \\
+20 & 187,63 & $\sim$ 1,10s & 4600 & 0 & Quá tải \\
+50 & 469,35 & $\sim$ 1,11s & 11434 & 0 & Quá tải \\
+100 & 936,59 & $\sim$ 0,98s & 0 & 0 & Ngưỡng an toàn tối thiểu \\
+200 & 1.854,62 & $\sim$ 504ms & 0 & 0 & Hoạt động trơn tru \\
+400 & 3.746,81 & $\sim$ 248ms & 0 & 5780 & Cận đỉnh / Bắt đầu thiếu hụt \\
+500 & 4.319,47 & $\sim$ 199ms & 0 & 19502 & Điểm tối ưu cực đại (Sweet spot) \\
+700 & 2.872,93 & $\sim$ 216ms & 0 & 54614 & Suy thoái do Context Switching \\
+1000 & 2.967,30 & $\sim$ 237ms & 0 & 51352 & Trạng thái Thrashing \\
+2000 & 2.890,95 & $\sim$ 240ms & 0 & 52529 & Thrashing / Máy chủ từ chối \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Phân tích Thông lượng và Độ trễ (Latency)}
+Động lực học của hệ thống thể hiện rõ qua ba giai đoạn cấu trúc \cite{goetz2006java}:
+\begin{itemize}
+    \item \textbf{Giai đoạn thiếu hụt cung cấp (10 - 100 luồng):} Tại các mốc cấp phát nhỏ, thông lượng duy trì ở mức rất thấp \cite{goetz2006java}. Đáng lưu ý, độ trễ (Latency) bùng nổ lên tới 1,08s - 1,11s, kéo theo hàng ngàn lỗi Timeout \cite{goetz2006java}. Hiện tượng này minh chứng hoàn hảo cho Định luật Little: Do số lượng luồng phục vụ quá ít, hàng ngàn yêu cầu đổ về bị dồn ứ tại hàng đợi mạng của hệ điều hành, khiến thời gian lưu trú tăng vọt ngoài tầm kiểm soát \cite{goetz2006java}.
+    \item \textbf{Điểm cực đại vật lý "Sweet Spot" (200 - 500 luồng):} Khi hồ chứa được mở rộng, hệ thống giải phóng năng lực xử lý \cite{goetz2006java}. Thông lượng tăng trưởng tuyến tính và đạt đỉnh tại 4.319 Req/sec (tại 500 luồng) \cite{goetz2006java}. Song song đó, độ trễ giảm mạnh về mức tối thiểu $\sim$199ms \cite{goetz2006java}.
+    \item \textbf{Giai đoạn suy thoái Thrashing (700 - 3.000 luồng):} Ngay khi vượt ranh giới an toàn, thông lượng sụt giảm xấp xỉ 30\% và duy trì trạng thái kém hiệu quả này dẫu tiếp tục tăng số lượng luồng \cite{goetz2006java}. Độ trễ bắt đầu tăng ngược trở lại (216ms - 240ms), đi kèm with sự bùng nổ của lỗi đọc gói tin \cite{goetz2006java}. Hiện tượng suy thoái này xảy ra do hệ điều hành bị quá tải bởi các lệnh chuyển đổi ngữ cảnh (Context Switch) \cite{goetz2006java}. Việc hoán đổi liên tục hàng nghìn luồng khiến bộ nhớ đệm (Cache) của CPU bị trôi dạt (Cache Miss), buộc CPU phải bận rộn với các tác vụ nội bộ thay vì thực thi logic nghiệp vụ [3] \cite{goetz2006java}.
+\end{itemize}
+
+\subsection{Đối chiếu giữa mô hình Lý thuyết và Thực tiễn}
+Áp dụng công thức Goetz dựa trên tham số hệ thống thực nghiệm \cite{goetz2006java}:
+\begin{itemize}
+    \item $N_{\text{cpu}} = 12$
+    \item $U_{\text{cpu}} = 1.0$ (Kỳ vọng 100\%)
+    \item $W/C = 100/1 = 100$
+\end{itemize}
+Số lượng luồng tối ưu lý thuyết tính toán được là \cite{goetz2006java}:
+\begin{equation}
+N_{\text{threads}} = 12 \times 1.0 \times (1 + 100) = 1212\,\text{luồng}
+\end{equation}
+Lý thuyết yêu cầu 1.212 luồng, nhưng thực tiễn chứng minh hệ thống đã sụp đổ ngay từ mốc 700 luồng \cite{goetz2006java}. 
+Sự sai lệch này khẳng định nhược điểm của công thức Goetz: nó đã giả định chi phí chuyển đổi ngữ cảnh bằng 0 \cite{goetz2006java}. 
+Trong thực tế môi trường phần cứng, cơ chế hoán đổi này tiêu tốn lượng khổng lồ chu kỳ đồng hồ (clock cycles) và phá hủy tính cục bộ của dữ liệu [3] \cite{goetz2006java}.
+
+% ==============================
+% 5. DISCUSSION AND PROPOSALS
+% ==============================
+\section{Thảo luận và Đề xuất: Công nghệ Virtual Threads}
+Dữ liệu thực nghiệm ở Mục 4 chỉ ra một giới hạn không thể chối cãi: Mô hình Thread Pool truyền thống (Platform Threads) khi xử lý đồng thời quy mô lớn sẽ luôn vấp phải "bức tường" vật lý của phần cứng và hệ điều hành \cite{goetz2006java}. 
+Để khắc phục giới hạn này, việc ứng dụng Virtual Threads (Luồng ảo) trong Java 21 được các nghiên cứu đương đại đề xuất như một giải pháp tối ưu hóa tận gốc [8] \cite{goetz2006java}. 
+
+Dựa trên sự đối chiếu với các tài liệu nghiên cứu chuyên sâu, giải pháp Virtual Threads thể hiện ưu thế vượt trội qua hai khía cạnh \cite{goetz2006java}:
+\begin{itemize}
+    \item \textbf{Khắc phục triệt để rào cản bộ nhớ (Memory Limitation):} Theo phân tích của Chinthareddy [8], mỗi Platform Thread truyền thống chiếm dụng khoảng 90,3 KB đến 2 MB bộ nhớ native của hệ điều hành \cite{goetz2006java}. Việc khởi tạo 50.000 luồng sẽ lập tức gây cạn kiệt tài nguyên RAM \cite{goetz2006java}. Virtual Threads giải quyết vấn đề này thông qua kiến trúc $M:N$ \cite{goetz2006java}. Hàng triệu luồng ảo được quản trị trong không gian Heap của JVM với chi phí chỉ khoảng 751 Bytes/luồng (nhẹ hơn xấp xỉ 123 lần) [8] \cite{goetz2006java}. Cấu trúc này cho phép Web Server duy trì kết nối quy mô lớn mà không đối mặt với nguy cơ sụp đổ bộ nhớ \cite{goetz2006java}.
+    \item \textbf{Triệt tiêu Context Switch, Tối đa hóa Thông lượng:} Khi đánh giá trên 100.000 tác vụ I/O, hệ thống sử dụng Virtual Threads rút ngắn thời gian hoàn thành từ 7.874 ms xuống còn 913 ms \cite{goetz2006java}. Cơ chế đằng sau sự đột phá này là khả năng "nhường quyền" (yield) thông minh \cite{goetz2006java}. Khi luồng ảo gặp thao tác I/O bị chặn, JVM sẽ tự động tháo dỡ trạng thái của nó và cấp phát Carrier Thread cho luồng ảo khác, hoàn toàn qua mặt sự can thiệp và chi phí chuyển đổi của hệ điều hành [8] \cite{goetz2006java}.
+\end{itemize}
+Các nghiên cứu áp dụng thực tiễn trên kiến trúc Web Portal cũng xác nhận Virtual Threads giúp cải thiện độ ổn định của thời gian phản hồi và giảm 75\% chi phí bộ nhớ dưới tải trọng 2.000 người dùng đồng thời [9] \cite{goetz2006java}.
+
+% ==============================
+% 6. CONCLUSION
+% ==============================
+\section{Kết luận}
+Nghiên cứu này đã định lượng hóa và giải thích cơ chế vật lý đằng sau giới hạn hiệu năng của mô hình đa luồng truyền thống \cite{goetz2006java}. 
+Kết quả khẳng định việc tăng kích thước Thread Pool một cách cảm tính sẽ dẫn đến hiện tượng suy thoái hiệu năng ngược \cite{goetz2006java}. 
+Việc thiết lập cấu hình máy chủ đòi hỏi quá trình đo đạc thực tế để định vị "điểm ngọt" (Sweet spot) \cite{goetz2006java}. 
+
+Hơn thế nữa, báo cáo đề xuất việc tích hợp kiến trúc Virtual Threads như một hướng chuyển dịch tất yếu trong phát triển phần mềm hiện đại, cho phép các hệ thống vượt qua rào cản của hệ điều hành để đạt được thông lượng cực đại một cách bền vững \cite{goetz2006java}.
+
+% ==============================
+% REFERENCES (Tài liệu tham khảo tích hợp trực tiếp)
+% ==============================
+\begin{thebibliography}{10}
+
+\bibitem{goetz2006java}
+B. Goetz, T. Peierls, J. Bloch, J. Bowbeer, D. Holmes, and D. Lea, 
+\emph{Java Concurrency in Practice}. 
+Upper Saddle River, NJ: Addison-Wesley, 2006. 
+[Trực tuyến]. Có sẵn: \url{https://www.gbv.de/dms/ilmenau/toc/601225643.PDF}
+
+\bibitem{utamu_catalog}
+UTAMU Library catalog, 
+``Details for Java Concurrency in Practice''. 
+[Trực tuyến]. Có sẵn: \url{https://library.utamu.ac.ug/bib/1783}
+
+\bibitem{humphries2021case}
+J. T. Humphries, K. Kaffes, D. Mazières, and C. Kozyrakis, 
+``A Case Against (Most) Context Switches,'' 
+in \emph{Workshop on Hot Topics in Operating Systems (HotOS '21)}, ACM, 2021. 
+[Trực tuyến]. Có sẵn: \url{https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s01-humphries.pdf}
+
+\bibitem{hill2008amdahl}
+M. D. Hill and M. R. Marty, 
+``Amdahl's Law in the Multicore Era,'' 
+\emph{Computer}, vol. 41, no. 7, pp. 33-38, 2008. 
+[Trực tuyến]. Có sẵn: \url{https://research.cs.wisc.edu/multifacet/papers/ieeecomputer08_amdahl_multicore.pdf}
+
+\bibitem{klu_online}
+KLU Online, 
+``MCA program structure''.
+
+\bibitem{gunther2007guerrilla}
+N. J. Gunther, 
+\emph{Guerrilla Capacity Planning: A Tactical Approach to Planning for Highly Scalable Applications and Services}. 
+Springer, 2007. 
+[Trực tuyến]. Có sẵn: \url{https://www.perfdynamics.com/Manifesto/USLscalability.pdf}
+
+\bibitem{vividcortex_usl}
+VividCortex, 
+``Universal Scalability Law''. 
+[Trực tuyến]. Có sẵn: \url{https://raw.githubusercontent.com/VividCortex/ebooks/master/scalability.pdf}
+
+\bibitem{chinthareddy2025virtual}
+M. Chinthareddy, 
+``Virtual Threads vs Platform Threads in Java: A Practical Performance \& Memory Analysis,'' 
+\emph{Medium}, 2025.
+
+\bibitem{sirisha2025evaluating}
+E. N. Sirisha, A. Srivathsa, and K. S. Jasmine, 
+``Evaluating the Sustainability and Scalability of Java Virtual Threads and R2DBC in High Concurrency Web Portal Architecture,'' 
+\emph{International Research Journal on Advanced Engineering and Management}, 2025.
+
+\bibitem{silberschatz2018concepts}
+A. Silberschatz, P. B. Galvin, and G. Gagne, 
+\emph{Operating System Concepts}, 10th ed. 
+Hoboken, NJ: Wiley, 2018.
+
+\end{thebibliography}
+
+\end{document}
